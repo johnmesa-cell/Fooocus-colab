@@ -35,8 +35,32 @@ def prepare_environment():
     print(f"Python {sys.version}")
     print(f"Fooocus version: {fooocus_version.version}")
 
-    if REINSTALL_ALL or not is_installed("torch") or not is_installed("torchvision"):
+    torch_ready = False
+    if is_installed("torch") and is_installed("torchvision"):
+        try:
+            import torch
+            from packaging.version import parse as parse_version
+
+            installed_version = parse_version(torch.__version__.split('+')[0])
+            has_cuda_support = torch.version.cuda is not None and torch.cuda.is_available()
+
+            print(f"[INFO] PyTorch {torch.__version__} ya está instalado. Verificando compatibilidad CUDA...")
+
+            if installed_version >= parse_version("2.0.0") and has_cuda_support:
+                print(f"[INFO] CUDA {torch.version.cuda} disponible. Saltando reinstalación de torch.")
+                torch_ready = True
+            elif installed_version >= parse_version("2.0.0") and not torch.cuda.is_available():
+                print("[WARNING] CUDA no está disponible, pero torch ya está instalado (>=2.0.0). Continuando con torch actual.")
+                torch_ready = True
+            else:
+                print(f"[WARNING] PyTorch instalado ({torch.__version__}) no cumple requisito >= 2.0.0. Se reinstalará.")
+        except Exception as e:
+            print(f"[WARNING] Error verificando torch: {e}. Se procederá a reinstalar torch.")
+
+    if REINSTALL_ALL or not torch_ready:
         run(f'"{python}" -m {torch_command}', "Installing torch and torchvision", "Couldn't install torch", live=True)
+    else:
+        print("[INFO] Usando PyTorch preinstalado.")
 
     if TRY_INSTALL_XFORMERS:
         if REINSTALL_ALL or not is_installed("xformers"):
